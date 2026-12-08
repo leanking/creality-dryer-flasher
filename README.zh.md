@@ -1,4 +1,4 @@
-[Русский](README.md) · [English](README.en.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **中文**
+[Русский](README.ru.md) · [English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · **中文**
 
 # Creality Space Pi X4 Lite - 固件刷写工具 (90 °C 改版)
 

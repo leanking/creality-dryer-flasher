@@ -1,373 +1,370 @@
-**Русский** · [English](README.en.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [中文](README.zh.md)
+[Русский](README.ru.md) · **English** · [Deutsch](README.de.md) · [Español](README.es.md) · [中文](README.zh.md)
 
-# Creality Space Pi X4 Lite - флэшер прошивок (90 °C мод)
+# Creality Space Pi X4 Lite - firmware flasher (90 °C mod)
 
-Кроссплатформенный (Windows / macOS / Linux) флэшер для филаментной сушилки
-**Creality Space Pi X4 Lite**. Позволяет:
+> **Newer factory firmware (seen on a US 120 V unit):** if `--dump` gives a sha256 other than
+> `eaf47944…`, your dryer runs a newer factory build. **Do not flash `mod90c` or `stock`.**
+> See [docs/PORT_NEWER_FIRMWARE.md](docs/PORT_NEWER_FIRMWARE.md) for a port of the 90 °C mod
+> that patches *your own* backup (build `12419a71…`), with measured calibration results.
 
-- **поднять максимальную температуру с 75 до 90 °C** (167 → 194 °F, минимум опускается до 1 °C / 33.8 °F),
-- **откалибровать** показания датчика под свой экземпляр сушилки,
-- в любой момент **откатиться к заводской прошивке**.
+Cross-platform (Windows / macOS / Linux) flasher for the **Creality Space Pi X4 Lite**
+filament dryer. It can:
 
-Это **один самодостаточный файл `flash.py`** - все прошивки зашиты прямо в него,
-ничего больше скачивать не надо. Интерфейс на **5 языках** (RU / EN / DE / ES / 中文),
-управление одними цифрами, после записи флэшер **читает прошивку обратно и сверяет
-байт-в-байт**, а в консоли показывает схему подключения ST-Link. Заливка идёт по SWD через
-[pyOCD](https://pyocd.io/) (`pip install pyocd`, по умолчанию) или
-[OpenOCD](https://openocd.org/). MCU платы - **GD32F303CBT6** (ядро Cortex-M4,
-программно совместим с STM32F303).
+- **raise the maximum temperature from 75 to 90 °C** (167 → 194 °F, minimum drops to 1 °C / 33.8 °F),
+- **calibrate** the sensor reading to your unit,
+- **revert to factory firmware** at any time.
+
+It is **a single self-contained file `flash.py`** - all firmware images are embedded in
+it, nothing else to download. The UI is in **5 languages** (RU / EN / DE / ES / 中文),
+driven by digits only, after writing, the flasher **reads the firmware back and verifies
+it byte-for-byte**, and prints the ST-Link wiring in the console. Flashing goes over SWD
+via [pyOCD](https://pyocd.io/) (`pip install pyocd`, default) or
+[OpenOCD](https://openocd.org/). The board MCU is **GD32F303CBT6** (Cortex-M4, software
+compatible with STM32F303).
 
 <p align="center">
-  <img src="images/proof.JPG" alt="Дисплей сушилки показывает 90 °C" width="380">
-  <img src="images/proof2.JPG" alt="Термометр у выхода нагревателя - 102 °C" width="380"><br>
-  <em>Дисплей показывает рабочие 90 °C (фронт камеры). У выхода сразу за нагревателем - 102 °C, PTC-нагреватели выдают максимум около 120 °C (в зависимости от коэффициента смещения), потом начинают отщёлкивать.</em>
+  <img src="images/proof.JPG" alt="Dryer display showing 90 °C" width="380">
+  <img src="images/proof2.JPG" alt="Thermometer at the heater outlet - 102 °C" width="380"><br>
+  <em>The display shows the working 90 °C (chamber front). Right at the heater outlet it's 102 °C, the PTC heaters output about 120 °C max (depending on the calibration offset), then start clicking off.</em>
 </p>
 
 ---
 
-## ⚠️ БЕЗОПАСНОСТЬ - прочитайте до подключения
+## ⚠️ SAFETY - read before connecting
 
-> **Проще и безопаснее всего - питать плату 3.3 В с пина ST-Link, без 220 В и без
-> отдельного 5 В источника.** Тогда мейнса нет вовсе. На текущей ревизии платы есть гальваническая
-> развязка, поэтому ST-Link можно подключать и при поданных 220 В
-> (см. [«Прошивка под 220 В»](#прошивка-под-220-в-для-опытных-на-свой-страх-и-риск)),
-> но для обычной прошивки это не нужно.
+> **The simplest and safest way is to power the board from the ST-Link 3.3 V pin, with no
+> 220 V and no separate 5 V supply.** Then there is no mains at all. The current board
+> revision has galvanic isolation, so the ST-Link can be connected even with 220 V applied
+> (see [“Flashing under 220 V”](#flashing-under-220-v-advanced-at-your-own-risk)), but for
+> ordinary flashing that isn't needed.
 
-**Как вскрыть и припаять (рекомендуемый способ, без 220 В):**
+**How to open and wire (recommended way, no 220 V):**
 
-1. Снимите нижние клейкие ножки, чтобы добраться до саморезов корпуса. **Используйте фен и спирт**, чтобы отделить клейкую часть без остатков и прилепите ножки на скотч, чтобы на них не осела пыль. 
-2. Четыре провода ST-Link → плата: **SWDIO, SWCLK, GND** и **3.3V → шина 3.3 В платы (VDD MCU)**.
-3. **RST** подключать не нужно (будет бесконечный ребут) - сброс программный.
-4. **220 В не подавать.** Дисплей при питании от 3.3 В **не горит - это нормально**
-   (его питание/подсветка идут не от шины 3.3 В), для прошивки по SWD это не важно.
+1. Remove the adhesive feet on the bottom to reach the case screws. **Use a hairdryer and alcohol** to peel the adhesive off cleanly, and stick the feet onto tape so dust doesn't settle on them.
+2. Four wires ST-Link → board: **SWDIO, SWCLK, GND** and **3.3V → the board's 3.3 V rail (MCU VDD)**.
+3. **RST** is not needed (it would cause an endless reboot) - reset is done in software.
+4. **Do not apply 220 V.** With 3.3 V only the **display stays dark - that's normal**
+   (its power/backlight is not on the 3.3 V rail), it is not needed for SWD flashing.
 
-**Важно про 3.3 В:**
+**Important about 3.3 V:**
 
-- пин `3.3V` на ST-Link должен быть **выходом** - на дешёвых клонах это так, на
-  оригинальном ST-Link одноимённый пин - `VTREF`-вход, питания он не даёт,
-- подавать строго на **шину 3.3 В (VDD MCU)** - **5 В туда нельзя, убьёт чип** (макс. ~3.6 В),
-- если плата не определяется или напряжение проседает - клону не хватает тока, тогда
-  питать **5 В на 5-вольтовый вход** платы (он кормит штатный регулятор 3.3 В).
+- the `3.3V` pin on the ST-Link must be an **output** - on cheap clones it is, on a genuine
+  ST-Link the same pin is `VTREF` (a sense input) and does not supply power,
+- feed it strictly to the **3.3 V rail (MCU VDD)** - **5 V there will kill the chip** (max ~3.6 V),
+- if the board is not detected or the voltage sags, the clone can't supply enough current,
+  then power **5 V into the board's 5 V input** (it feeds the on-board 3.3 V regulator).
 
-Мод снимает заводское ограничение температуры, использование на свой страх и риск.
-**Гарантия производителя/продавца при этом однозначно слетает.** Пластик корпуса сушилки спокойно держит эту температуру,
-конструктивно она на неё рассчитана. Не стоит оставлять сушилку без присмотра на первых прогонах.
+The mod removes the factory temperature limit, use at your own risk. **The manufacturer/seller
+warranty is definitely voided.** The dryer's plastic housing handles this temperature easily,
+it's built for it. Don't leave the dryer unattended during the first runs.
 
-### Прошивка под 220 В (для опытных, на свой страх и риск)
+### Flashing under 220 V (advanced, at your own risk)
 
-Иногда удобно шить/отлаживать **не отключая 220 В** (например, читать температуру
-вживую при нагреве). Это безопасно **только если цифровая часть гальванически
-развязана от сети**.
+Sometimes it's convenient to flash/debug **without disconnecting 220 V** (e.g. to read
+the temperature live while heating). This is safe **only if the digital side is
+galvanically isolated from the mains**.
 
-**На этой плате есть гальваническая развязка**
+**This board has galvanic isolation:**
 
-- питание - от **изолирующего AC-DC модуля с трансформатором** (вторичка на 35 В),
-- нагреватели коммутируются через **оптопары** (EL3063 → триак) - оптопара
-  существует именно для разрыва связи «сеть ↔ MCU»,
-- у модуля стоит **Y-конденсатор** через барьер изоляции.
+- power comes from an **isolated AC-DC module with a transformer** (35 V secondary caps),
+- the heaters are switched through **optocouplers** (EL3063 → triac) - an optocoupler
+  exists precisely to break the “mains ↔ MCU” link,
+- there is a **Y-capacitor** across the isolation barrier near the module.
 
-Поэтому ST-Link можно подключать прямо под 220 В. Если у вас другая ревизия платы,
-развязку легко перепроверить мультиметром:
+So the ST-Link can be connected directly under 220 V. If your board is a different revision,
+the isolation is easy to re-check with a multimeter:
 
-1. **Сеть отключена:** прозвонка между **GND (у SWD)** и обоими контактами сетевого
-   входа (L и N) → должно быть **обрыв / мегаомы** (низкоомного пути нет = развязка есть).
-2. **(аккуратно) сеть включена:** переменное напряжение между GND платы и
-   заземлением розетки → изолированная плата покажет **~0-единицы вольт**
-   (утечка через Y-cap), неизолированная - десятки/сотни вольт.
+1. **Mains off:** continuity between **GND (at SWD)** and both mains-input pins (L and N) →
+   should read **open / megohms** (no low-ohm path = isolated).
+2. **(carefully) mains on:** AC voltage between the board GND and the wall earth → an isolated
+   board shows **~0 to a few volts** (Y-cap leakage), a non-isolated one shows tens/hundreds of volts.
 
-Живая прошивка под 220 В возможна. Доп. страховка: **ноутбук от батареи**
-(без зарядки в розетке). Если на вашей ревизии развязки вдруг нет, цена ошибки -
-убитый ноут/плата или удар током, поэтому при сомнениях питайте **3.3 В от ST-Link**
-(или 5 В на 5-вольтовый вход для включения дисплея) **без 220 В** - как описано в начале раздела безопасности.
+Live flashing under 220 V is possible. Extra safety margin: a **laptop on battery** (charger
+unplugged). If your revision happens to lack isolation, the cost of a mistake is a dead
+laptop/board or an electric shock, so when in doubt power **3.3 V from the ST-Link** (or 5 V
+into the 5 V input to light the display) **without 220 V** - as described at the top of the safety section.
 
 ---
 
-## Что нужно
+## What you need
 
-- **Отладчик SWD:** ST-Link V2 (самый дешёвый и распространённый), либо
-  CMSIS-DAP, либо J-Link.
-- **Провода** к контактам SWD на плате (площадка `J25`/SWD: SWDIO, SWDCLK, GND).
-- **Python 3.7+** и инструмент прошивки - **pyOCD** (рекомендуется) либо OpenOCD.
+- **SWD debugger:** ST-Link V2 (cheapest and most common), or CMSIS-DAP, or J-Link.
+- **Wires** to the SWD pads on the board (look for the `J25`/SWD pad: SWDIO, SWCLK, GND).
+- **Python 3.7+** and a flashing tool - **pyOCD** (recommended) or OpenOCD.
 
-### Установка инструмента прошивки
+### Installing the flashing tool
 
-**Рекомендуется - pyOCD** (ставится одной командой, отдельный бинарник не нужен):
+**Recommended - pyOCD** (one command, no separate binary):
 
 ```bash
 pip install pyocd
 ```
 
-Всё. CMSIS-пак для чипа GD32F303 флэшер **поставит сам** при первой прошивке
-(нужен интернет один раз). Больше ничего качать и прописывать в PATH не надо.
+That's it. The CMSIS pack for the GD32F303 chip is **installed automatically** on first
+flash (needs internet once). Nothing else to download or add to PATH.
 
-**Альтернатива - OpenOCD** (если уже установлен): флаг `--backend openocd`.
-Установка: macOS `brew install open-ocd`, Linux `sudo apt install openocd`,
-Windows - [xpack-openocd](https://github.com/xpack-dev-tools/openocd-xpack/releases)
-в PATH (или `--openocd C:\путь\openocd.exe`).
+**Alternative - OpenOCD** (if already installed): pass `--backend openocd`. Install:
+macOS `brew install open-ocd`, Linux `sudo apt install openocd`,
+Windows - [xpack-openocd](https://github.com/xpack-dev-tools/openocd-xpack/releases) on PATH
+(or `--openocd C:\path\openocd.exe`).
 
-> **Windows + ST-Link:** и pyOCD, и OpenOCD общаются с ST-Link через libusb -
-> если отладчик не виден, для него нужен WinUSB-драйвер (через
-> [Zadig](https://zadig.akeo.ie/)).
+> **Windows + ST-Link:** both pyOCD and OpenOCD talk to the ST-Link via libusb - if the probe
+> isn't visible, it needs the WinUSB driver (via [Zadig](https://zadig.akeo.ie/)).
 
-По умолчанию флэшер сам выберет бэкенд: есть pyOCD - берёт его, иначе OpenOCD.
-Если не найден ни один - флэшер **предложит установить pyOCD** одной командой
-(`pip install pyocd`) прямо из меню.
-
----
-
-## Подключение (фото)
-
-Рекомендуемый способ - питать плату **3.3 В с пина ST-Link** (без 220 В). Четыре
-провода: **SWDIO, SWCLK, GND** и **3.3V → шина 3.3 В платы (VDD MCU)**, RST не нужен.
-
-<p align="center">
-  <img src="images/board.JPG" alt="ST-Link подключён к плате по SWD" width="520"><br>
-  <em>ST-Link V2 → SWD (SWDIO / SWCLK / GND) и 3.3 В на шину 3.3 В платы.</em>
-</p>
-
-**Внешние 5 В USB для прошивки НЕ нужны** - кристалл шьётся от 3.3 В ST-Link. Дисплей
-при таком питании не горит, и это нормально: для записи прошивки по SWD он не нужен.
-
-5 В нужны, **только если вы дорабатываете прошивку** и хотите, чтобы **горел дисплей**
-(видеть UI вживую). Тогда дополнительно подайте 5 В, как на фото:
-
-<p align="center">
-  <img src="images/board-5v.JPG" alt="Подача внешних 5 В, чтобы горел дисплей" width="520"><br>
-  <em>Опционально: внешние 5 В USB - чтобы ожил дисплей (нужно только для разработки прошивки).</em>
-</p>
+By default the flasher picks the backend itself: pyOCD if present, otherwise OpenOCD. If
+neither is found, the flasher **offers to install pyOCD** with one command
+(`pip install pyocd`) right from the menu.
 
 ---
 
-## Использование
+## Wiring (photos)
 
-Прошивки **зашиты внутрь `flash.py`** - это один самодостаточный файл, папка
-`firmware/` для работы не нужна (она в репозитории только для проверки/прозрачности).
+Recommended way - power the board from **3.3 V on the ST-Link pin** (no 220 V). Four wires:
+**SWDIO, SWCLK, GND** and **3.3V → the board's 3.3 V rail (MCU VDD)**, RST not needed.
 
-Простой режим - запуск и ввод цифр:
+<p align="center">
+  <img src="images/board.JPG" alt="ST-Link connected to the board over SWD" width="520"><br>
+  <em>ST-Link V2 → SWD (SWDIO / SWCLK / GND) and 3.3 V to the board's 3.3 V rail.</em>
+</p>
 
-```bash
-python3 flash.py        # или ./flash.py (файл исполняемый)
-```
+**External 5 V USB is NOT needed for flashing** - the chip is flashed from the ST-Link's
+3.3 V. The display stays dark with that power, and that's fine: it isn't needed to write
+firmware over SWD.
 
-Шаги (всё цифрами):
+5 V is needed **only if you are developing the firmware** and want the **display to light up**
+(to see the UI live). In that case additionally supply 5 V, as in the photo:
 
-```
-1. Язык:  1) Русский  2) English  3) Deutsch  4) Español  5) 中文
+<p align="center">
+  <img src="images/board-5v.JPG" alt="Applying external 5 V to light the display" width="520"><br>
+  <em>Optional: external 5 V USB - to bring the display to life (only needed for firmware development).</em>
+</p>
 
-2. Что прошить?
-     1) 90 °C / 194 °F (поднять максимум)
-     2) Откат на заводскую (75 °C / 167 °F)
-     0) выход
+---
 
-3. Калибровка (спрашивается ТОЛЬКО для 90 °C, для отката - нет):
-     Смещение, °C [Enter=+11 / 0 / напр. 9.5]      (+11 °C ≈ +20 °F)
+## Usage
 
-4. Безопасность:  1=да (прошить)  0=отмена
-```
+The firmware images are **embedded inside `flash.py`** - it's a single self-contained file,
+the `firmware/` folder isn't required to run (it's in the repo only for verification/transparency).
 
-Последовательность `Enter, Enter, Enter, 1` (язык → 90 °C → калибровка +11 →
-подтверждение) - и готово.
-
-Без меню (CLI):
-
-```bash
-python3 flash.py --lang en                 # язык интерфейса (ru|en|de|es|zh)
-python3 flash.py --firmware mod90c --calibrate 11   # мод 90 °C
-python3 flash.py --firmware stock          # откат к заводской 75 °C
-python3 flash.py --firmware my_dump.bin    # произвольная прошивка по пути
-```
-
-Полезные опции:
+Simple mode - run and press digits:
 
 ```bash
-python3 flash.py --list                    # показать доступные прошивки
-python3 flash.py --speed 300               # снизить скорость SWD при сбоях связи
-python3 flash.py --dump backup.bin         # СНАЧАЛА снять бэкап текущей прошивки!
-python3 flash.py --build-only out.bin      # собрать .bin без прошивки (тест без платы)
-python3 flash.py --backend openocd         # использовать OpenOCD вместо pyOCD
+python3 flash.py        # or ./flash.py (the file is executable)
 ```
 
-**Совет:** перед первой прошивкой стоит снять бэкап заводской прошивки конкретной
-платы: `python3 flash.py --dump my_factory_backup.bin`. Версии плат различаются -
-собственный бэкап всегда вернёт всё как было.
+Steps (all digits):
 
-### Проверка флэшера без платы
+```
+1. Language:  1) Русский  2) English  3) Deutsch  4) Español  5) 中文
 
-Можно убедиться, что всё работает, ничего не подключая:
+2. What to flash?
+     1) 90 °C / 194 °F (raise the maximum)
+     2) Revert to factory (75 °C / 167 °F)
+     0) exit
+
+3. Calibration (asked ONLY for 90 °C, not for the revert):
+     Offset, °C [Enter=+11 / 0 / e.g. 9.5]      (+11 °C ≈ +20 °F)
+
+4. Safety:  1=yes (flash)  0=cancel
+```
+
+Sequence `Enter, Enter, Enter, 1` (language → 90 °C → calibration +11 → confirm) - and done.
+
+Without the menu (CLI):
 
 ```bash
-python3 flash.py --list                                  # видит ли прошивки
-python3 flash.py --help                                  # все опции
-# собрать откалиброванный .bin и проверить, что меняется ровно 1 байт:
+python3 flash.py --lang en                 # UI language (ru|en|de|es|zh)
+python3 flash.py --firmware mod90c --calibrate 11   # 90 °C mod
+python3 flash.py --firmware stock          # revert to factory 75 °C
+python3 flash.py --firmware my_dump.bin    # an arbitrary firmware by path
+```
+
+Handy options:
+
+```bash
+python3 flash.py --list                    # show available firmware
+python3 flash.py --speed 300               # lower SWD speed on link errors
+python3 flash.py --dump backup.bin         # FIRST back up the current firmware!
+python3 flash.py --build-only out.bin      # build the .bin without flashing (test without the board)
+python3 flash.py --backend openocd         # use OpenOCD instead of pyOCD
+```
+
+**Tip:** before the first flash it's worth backing up the factory firmware of your specific
+board: `python3 flash.py --dump my_factory_backup.bin`. Board revisions differ - your own
+backup always restores everything.
+
+### Testing the flasher without a board
+
+You can confirm everything works without connecting anything:
+
+```bash
+python3 flash.py --list                                  # does it see the firmware
+python3 flash.py --help                                  # all options
+# build a calibrated .bin and check that exactly 1 byte changes:
 python3 flash.py --firmware mod90c --calibrate 11 --build-only /tmp/t.bin
-cmp -l firmware/mod_90c.bin /tmp/t.bin                   # должна быть 1 строка (адрес C1)
+cmp -l firmware/mod_90c.bin /tmp/t.bin                   # should be 1 line (the C1 address)
 ```
 
-`--build-only` плату не трогает. Реальная прошивка возможна только при подключённом
-отладчике и **снятом 220 В** (см. раздел безопасности).
+`--build-only` doesn't touch the board. Real flashing is only possible with a connected
+debugger and **220 V removed** (see the safety section).
 
 ---
 
-## Калибровка температуры
+## Temperature calibration
 
-Датчик **нелинеен**: на холодную он показывает почти верно, но **при нагреве
-занижает** - чем горячее, тем сильнее. Калибровка добавляет постоянную поправку,
-которую стоит подобрать под  вашу **рабочую точку **.
+The sensor is **non-linear**: when cold it reads nearly right, but **under heating it reads
+low** - the hotter, the more. Calibration adds a constant offset that should be tuned to the
+**working point (~90 °C)**.
 
-**Рекомендуется смещение `+11 °C` (≈ +20 °F)** - почему именно так:
+**Recommended offset `+11 °C` (≈ +20 °F)** - here's why:
 
-| | без калибровки | с `+11 °C` |
+| | without calibration | with `+11 °C` |
 |---|---|---|
-| на холодную (в комнате ~23 °C) | дисплей ~23 °C (точно) | дисплей ~34 °C (завышает) |
-| при нагреве до реальных 90 °C | дисплей только ~79 °C | дисплей ~90 °C (точно) |
+| cold (room ~23 °C) | display ~23 °C (correct) | display ~34 °C (reads high) |
+| heating to a real 90 °C | display only ~79 °C | display ~90 °C (correct) |
 
-Без поправки на 90 °C дисплей застревает на ~79, регулятор считает, что «недогрел»,
-и гонит PTC-нагреватели дальше → срабатывает тепловая отсечка, **постоянные щелчки**
-и заниженные/ложные показания. С `+11` рабочие 90 °C показываются и регулируются
-верно - `90 = 90` (ценой неточности на холодную, но это не важно, сушим-то горячим).
+Without the offset the display sticks at ~79 °C, the regulator thinks it's “under-heating”
+and keeps driving the PTC heaters → the thermal cutoff trips, causing **constant clicking**
+and low/false readings. With `+11` a real 90 °C is shown and regulated correctly - `90 = 90`
+(at the cost of accuracy when cold, which doesn't matter - you dry hot).
 
-В интерактивном меню достаточно нажать **Enter** (применятся +11). Можно задать
-своё число - но для 90 °C около **+11** обычно и нужно. Смещение **принимает
-дробные значения** (например, `10.5` или `11.3`) и **отрицательные** - если
-дисплей, наоборот, завышает (например, `-3`, предел ±30 °C).
+In the interactive menu just press **Enter** (applies +11). You can enter your own number -
+but around **+11** is usually what's needed for 90 °C. The offset accepts **fractional**
+values (e.g. `10.5` or `11.3`) and **negative** ones - if the display reads high instead
+(e.g. `-3`, limit ±30 °C).
 
-> Смещение задаётся в **°C** (внутренняя единица прошивки). Для термометра в
-> °F: разницу перевести в °C (поделив на 1.8). Например, дисплей 174 °F,
-> термометр 194 °F → разница 20 °F → `20 / 1.8 ≈ 11` → смещение **11**.
+> The offset is in **°C** (the firmware's internal unit). For a thermometer in °F: convert the
+> difference to °C (divide by 1.8). E.g. display 174 °F, thermometer 194 °F → 20 °F difference
+> → `20 / 1.8 ≈ 11` → offset **11**.
 
-**Если при ~90 °C слышны щелчки** - стоит увеличить смещение ещё на пару градусов
-(например, до `+12…+13`). Чем выше смещение, тем раньше регулятор отсекает нагрев,
-поэтому выход нагревателя не доходит до фактических ~120 °C и биметаллическая
-защита перестаёт отщёлкиваться. Цена - реальная температура камеры станет на
-пару градусов ниже выставленной (обычно это приемлемо).
+**If you hear clicking around ~90 °C** - increase the offset by a couple of degrees (e.g. to
+`+12…+13`). The higher the offset, the earlier the regulator cuts the heater, so the heater
+outlet doesn't reach the actual ~120 °C and the bimetal cutoff stops clicking. The cost is
+the real chamber temperature being a couple of degrees below the setpoint (usually acceptable).
 
-**Как измерить смещение под свой экземпляр:**
+**How to measure the offset for your unit:**
 
-1. Вставить термометр (термопару) в **переднее отверстие для PTFE-трубки**.
-2. Прогреть камеру, дать температуре устаканиться.
-3. Сравнить, что показывает **сушилка** и что **термометр**.
-4. Смещение = `термометр − дисплей`. Пример: дисплей 79, термометр 90 → смещение **+11**.
+1. Insert a thermometer (thermocouple) into the **front PTFE-tube hole**.
+2. Heat the chamber and let the temperature settle.
+3. Compare what the **dryer** shows and what the **thermometer** shows.
+4. Offset = `thermometer − display`. Example: display 79, thermometer 90 → offset **+11**.
 
-**Как применить:**
+**How to apply:**
 
 ```bash
-python3 flash.py --firmware mod90c --calibrate 11    # +11 °C (рекомендуется)
-python3 flash.py --firmware mod90c --calibrate 0     # без калибровки (завод)
+python3 flash.py --firmware mod90c --calibrate 11    # +11 °C (recommended)
+python3 flash.py --firmware mod90c --calibrate 0     # no calibration (factory)
 ```
 
-или просто `python3 flash.py` - в интерактивном меню смещение спрашивается отдельно
-(Enter = рекомендуемые +11, `0` = без калибровки, либо своё число).
+or just `python3 flash.py` - the interactive menu asks for the offset separately
+(Enter = recommended +11, `0` = no calibration, or your own number).
 
-Поправка едина для **обеих камер** (используется одна общая константа датчика).
-После прошивки стоит сверить термометром ещё раз и при необходимости перепрошить с
-уточнённым числом.
+The offset is shared by **both chambers** (one common sensor constant is used). After
+flashing it's worth checking with a thermometer again and reflashing with a refined value if needed.
 
-> Технически калибровка меняет одну float-константу `C1` (`T = ADC·K − C1`,
-> заводское `C1 = 50.0`) на `50.0 − смещение`. Подробности - в [`docs/PATCHES.md`](docs/PATCHES.md).
-
----
-
-## Щелчки и градиент температуры - это нормально
-
-При сушке слышны **щелчки** в районе нагревателя, а температура у задней стенки и
-у фронта заметно разная. Это **штатное поведение**, не поломка:
-
-- **Задняя стенка (выход горячего воздуха):** на фото **102 °C**, а предел -
-  **около 120 °C / 248 °F**. PTC-нагреватели выдают максимум ~120 °C, дойдя до этого
-  предела отключаются, остывают и снова включаются. Отсюда и щелчки - это срабатывает
-  тепловая защита нагревателя, не дефект прошивки.
-- **Фронт камеры (где термометр / где лежит филамент):** ~**90 °C / 194 °F**. Это
-  рабочая температура, по ней и идёт регулировка - именно её показывает дисплей
-  (после калибровки - верно).
-- **Разница фронт/зад:** около **30 °C (54 °F)**, то есть у задней стенки воздух
-  примерно на **~33 % горячее**, чем у фронта (эквивалентно: фронт на ~25 % холоднее
-  выхода). Это нормальный температурный градиент проточной камеры.
-
-Иными словами: щёлкает не «глюк прошивки», а нагреватель на своём пределе у выхода,
-пока фронт держит заданные 90 °C (194 °F).
-
-**Если щелчки мешают** - их можно убрать, **увеличив смещение калибровки** (например,
-`+12…+13` вместо `+11`): регулятор отсечёт нагрев чуть раньше, выход не дойдёт до
-~120 °C, и биметаллическая защита не сработает. Реальная температура при этом будет
-на пару градусов ниже выставленной. См. [«Калибровка температуры»](#калибровка-температуры).
+> Technically the calibration changes one float constant `C1` (`T = ADC·K − C1`, factory
+> `C1 = 50.0`) to `50.0 − offset`. Details - in [`docs/PATCHES.md`](docs/PATCHES.md) (Russian).
 
 ---
 
-## Две прошивки - в чём разница
+## Clicking and the temperature gradient - this is normal
 
-| Файл | Макс. t | Кому |
+While drying you'll hear **clicking** near the heater, and the temperature at the back wall
+and at the front will differ noticeably. This is **normal behavior**, not a fault:
+
+- **Back wall (hot-air outlet):** ~**120 °C / 248 °F**. This is the heater's own thermal limit -
+  reaching ~120 °C (248 °F) it switches off, cools to ~115 °C (239 °F) and turns back on.
+  Hence the clicking (a 120 ↔ 115 cycle) - the heater's thermal protection, not a firmware bug.
+- **Chamber front (where the thermometer / filament is):** ~**90 °C / 194 °F**. This is the
+  working temperature, the regulation goes by it - and it's what the display shows (correct after calibration).
+- **Front/back difference:** about **30 °C (54 °F)**, i.e. the air at the back wall is roughly
+  **~33 % hotter** than at the front (equivalently: the front is ~25 % cooler than the outlet).
+  This is a normal temperature gradient of a flow-through chamber.
+
+In other words: it's not a “firmware glitch” that clicks, but the heater at its limit near the
+outlet, while the front holds the set 90 °C (194 °F).
+
+**If the clicking bothers you** - it can be removed by **increasing the calibration offset**
+(e.g. `+12…+13` instead of `+11`): the regulator cuts the heater a bit earlier, the outlet
+won't reach ~120 °C, and the bimetal cutoff won't trip. The real temperature will then be a
+couple of degrees below the setpoint. See [“Temperature calibration”](#temperature-calibration).
+
+---
+
+## Two firmware images - the difference
+
+| File | Max t | For whom |
 |------|:------:|------|
-| `firmware/mod_90c.bin` | 90 °C / 194 °F | поднять предел до 90 °C |
-| `firmware/stock_factory_75c.bin` | 75 °C / 167 °F | откат к заводской |
+| `firmware/mod_90c.bin` | 90 °C / 194 °F | raise the limit to 90 °C |
+| `firmware/stock_factory_75c.bin` | 75 °C / 167 °F | revert to factory |
 
-### Про E4 и безопасность
+### About E4 and safety
 
-**E4** - код неисправности датчика/нагрева. Мод **не выпиливает E4-защиту целиком**:
-если реально отсоединить/закоротить температурный датчик - **E4 по-прежнему сработает**
-и нагрев заглушится (проверено: при отключении датчика ошибка выходит).
+**E4** is a sensor/heater fault code. The mod **does not strip E4 protection entirely**: if you
+actually disconnect/short the temperature sensor - **E4 still triggers** and heating is cut
+(verified: disconnect the sensor → the error appears).
 
-Что мод действительно ослабляет - это **watchdog недогрева**: заводская прошивка
-ругалась E4, если температура не достигла **85 % от уставки** (`0.85 × 90 = 76.5 °C`),
-а зажатый на 75 °C нагрев до этого порога не доходил → **вечный E4**. Мод убирает
-именно этот ложный триггер, чтобы можно было дойти до 90 °C. Аппаратная защита тоже
-остаётся - PTC-нагреватели самоограничиваются по своей конструктивной температуре.
-
----
-
-## Что именно меняет мод (для любопытных)
-
-Мод - это байтовые патчи заводской прошивки (128 КБ, грузится с `0x08000000`).
-Подробная карта - в [`docs/PATCHES.md`](docs/PATCHES.md). Кратко:
-
-- клампы целевой температуры `75 → 90 °C` и `45 → 1 °C` (зоны 1 и 2),
-- расширение диапазона уставки в меню до 90,
-- снятие клампа отображаемой/регулируемой температуры на 80.0 °C,
-- перенаправление watchdog недогрева мимо обработчика E4 (сенсорная E4-защита цела).
-
-Функция датчика и регулировка по уставке **не тронуты** - нагрев выключается
-при достижении цели как обычно.
-
-> Хотите копать глубже / дорабатывать прошивку (своя калибровка, обороты
-> вентиляторов, UI)? Наблюдения по плате и реверсу - в [`docs/REVERSE.md`](docs/REVERSE.md).
+What the mod does relax is the **under-heat watchdog**: the factory firmware raised E4 if the
+temperature didn't reach **85 % of the setpoint** (`0.85 × 90 = 76.5 °C`), and heating clamped
+at 75 °C never reached that threshold → **permanent E4**. The mod removes exactly this false
+trigger so that 90 °C can be reached. The hardware protection also remains - the PTC heaters
+are self-limiting by their construction temperature.
 
 ---
 
-## Если что-то пошло не так
+## What exactly the mod changes (for the curious)
 
-- **Отладчик не виден / `No available debug probes`** → проверить кабель и драйвер
-  (Windows: WinUSB через [Zadig](https://zadig.akeo.ie/)), снизить `--speed` до `300` или `200`.
-- **`unable to connect` / `init mode failed`** → плата не запитана от 5 В,
-  плохой контакт SWDIO/SWDCLK/GND, или слишком высокая скорость.
-- **pyOCD: `Target type ... not found`** → пак не успел поставиться, вручную
-  `pyocd pack install gd32f303cb` (нужен интернет), затем повторить.
-- **pyOCD капризничает на конкретной плате** → можно перейти на OpenOCD: `--backend openocd`.
-- **Залита не та прошивка / плата ведёт себя странно** → залить `stock` (или свой бэкап).
-  Кирпичом от прошивки плата не становится - SWD всегда доступен.
+The mod is byte patches of the factory firmware (128 KB, loaded at `0x08000000`). The full
+map is in [`docs/PATCHES.md`](docs/PATCHES.md) (Russian). In short:
 
----
+- target-temperature clamps `75 → 90 °C` and `45 → 1 °C` (zones 1 and 2),
+- widening the setpoint range in the menu to 90,
+- removing the displayed/regulated temperature clamp at 80.0 °C,
+- redirecting the under-heat watchdog away from the E4 handler (sensor-fault E4 stays intact).
 
-## Дисклеймер
+The sensor function and setpoint regulation are **untouched** - heating switches off on reaching
+the target as usual.
 
-Проект сделан энтузиастом, не аффилирован с Creality. Снятие температурного
-ограничения и любые модификации - **на свой страх и риск**. Авторы не несут
-ответственности за повреждение оборудования, имущества или травмы. Необходимо
-соблюдать правила электробезопасности из раздела выше.
+> Want to dig deeper / develop the firmware (custom calibration, fan speed, UI)? Notes on the
+> board and the reverse engineering are in [`docs/REVERSE.md`](docs/REVERSE.md) (Russian).
 
 ---
 
-## Лицензия
+## If something goes wrong
 
-Флэшер распространяется на условиях **[GNU GPL v3](LICENSE)** © 2026 Alexey Verhogladov.
-Прошивки - байтовые модификации заводского образа Creality, предоставляются «как есть»
-для ремонта/исследований, ответственность за их применение - на пользователе.
+- **Probe not visible / `No available debug probes`** → check the cable and driver
+  (Windows: WinUSB via [Zadig](https://zadig.akeo.ie/)), lower `--speed` to `300` or `200`.
+- **`unable to connect` / `init mode failed`** → the board isn't powered from 5 V/3.3 V,
+  poor SWDIO/SWCLK/GND contact, or the speed is too high.
+- **pyOCD: `Target type ... not found`** → the pack didn't install in time, run manually
+  `pyocd pack install gd32f303cb` (needs internet), then retry.
+- **pyOCD misbehaves on a particular board** → switch to OpenOCD: `--backend openocd`.
+- **Wrong firmware flashed / board acts weird** → flash `stock` (or your backup). Flashing
+  won't brick the board - SWD is always available.
 
 ---
 
-## 💚 Поддержать
+## Disclaimer
 
-Проект бесплатный и сделан на энтузиазме. Если он пригодился - спасибо за поддержку (USDT):
+A hobby project, not affiliated with Creality. Removing the temperature limit and any
+modifications are **at your own risk**. The authors are not responsible for damage to
+equipment, property or injury. Follow the electrical-safety rules in the section above.
 
-| Сеть | Адрес |
+---
+
+## License
+
+The flasher is distributed under the **[GNU GPL v3](LICENSE)** © 2026 Alexey Verhogladov.
+The firmware images are byte modifications of the factory Creality image, provided “as is”
+for repair/research, responsibility for their use is on the user.
+
+---
+
+## 💚 Support
+
+The project is free and made out of enthusiasm. If it helped - thanks for the support (USDT):
+
+| Network | Address |
 |------|-------|
 | USDT · **TRC20** | `TYLmBvdxL8t9ziyZiFp3jcHwQbAsZR5haZ` |
 | USDT · **TON** | `UQCnVND-uBgkWIAD1UP14tsN8239KE5BTOfKSJmg-0XqrN-k` |

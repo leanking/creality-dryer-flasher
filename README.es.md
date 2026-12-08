@@ -1,4 +1,4 @@
-[Русский](README.md) · [English](README.en.md) · [Deutsch](README.de.md) · **Español** · [中文](README.zh.md)
+[Русский](README.ru.md) · [English](README.md) · [Deutsch](README.de.md) · **Español** · [中文](README.zh.md)
 
 # Creality Space Pi X4 Lite - flasheador de firmware (mod 90 °C)
 
