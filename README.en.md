@@ -2,6 +2,11 @@
 
 # Creality Space Pi X4 Lite - firmware flasher (90 °C mod)
 
+> **Newer factory firmware (seen on a US 120 V unit):** if `--dump` gives a sha256 other than
+> `eaf47944…`, your dryer runs a newer factory build. **Do not flash `mod90c` or `stock`.**
+> See [docs/PORT_NEWER_FIRMWARE.md](docs/PORT_NEWER_FIRMWARE.md) for a port of the 90 °C mod
+> that patches *your own* backup (build `12419a71…`), with measured calibration results.
+
 Cross-platform (Windows / macOS / Linux) flasher for the **Creality Space Pi X4 Lite**
 filament dryer. It can:
 

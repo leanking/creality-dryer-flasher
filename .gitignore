@@ -8,3 +8,9 @@ __pycache__/
 backup*.bin
 *_backup.bin
 my_*.bin
+# local environments / patched images
+.venv/
+_to_delete/
+port/
+mod90c_*.bin
+*.bin.tmp
